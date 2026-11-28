@@ -126,6 +126,16 @@ suite('JSON - edits', () => {
 		assertEdit(content, edits, '{\n  "x": "y"\n}');
 	});
 
+	test('remove property whose parent does not exist', () => {
+		let content = '{\n  "x": "y"\n}';
+		let edits = modify(content, ['[typescript]', 'editor.formatOnSave'], undefined, options);
+		assertEdit(content, edits, content);
+
+		content = '';
+		edits = modify(content, ['x'], undefined, options);
+		assertEdit(content, edits, content);
+	});
+
 	test('set item', () => {
 		let content = '{\n  "x": [1, 2, 3],\n  "y": 0\n}';
 
