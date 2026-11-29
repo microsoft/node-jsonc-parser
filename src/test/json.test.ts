@@ -455,6 +455,42 @@ suite('JSON', () => {
 		]);
 	});
 
+	for (const skippedType of ['object', 'array']) {
+		for (let callbacks = 0; callbacks < 8; callbacks++) {
+			const otherBegin = !!(callbacks & 1), objectEnd = !!(callbacks & 2), arrayEnd = !!(callbacks & 4);
+			test(`visit: skip ${skippedType} (otherBegin=${otherBegin}, objectEnd=${objectEnd}, arrayEnd=${arrayEnd})`, () => {
+				const hidden = '{"hidden":[/* hidden */1,{"inside":[2]}],"stillHidden":4}';
+				const text = `[${skippedType === 'object' ? hidden : `[${hidden},4]`},/* visible */3,{"visible":5}]`;
+				const values: { value: unknown; path: JSONPath }[] = [];
+				const properties: string[] = [], comments: string[] = [], separators: string[] = [];
+				const objectEnds: number[] = [], arrayEnds: number[] = [];
+				const visitor: JSONVisitor = {
+					onLiteralValue: (value, _offset, _length, _line, _character, path) => values.push({ value, path: path() }),
+					onObjectProperty: name => properties.push(name),
+					onComment: (offset, length) => comments.push(text.substring(offset, offset + length)),
+					onSeparator: separator => separators.push(separator),
+				};
+				if (skippedType === 'object') {
+					visitor.onObjectBegin = offset => offset === 1 ? false : undefined;
+					if (otherBegin) { visitor.onArrayBegin = () => {}; }
+				} else {
+					visitor.onArrayBegin = offset => offset === 1 ? false : undefined;
+					if (otherBegin) { visitor.onObjectBegin = () => {}; }
+				}
+				if (objectEnd) { visitor.onObjectEnd = offset => objectEnds.push(offset); }
+				if (arrayEnd) { visitor.onArrayEnd = offset => arrayEnds.push(offset); }
+				visit(text, visitor);
+				assert.deepStrictEqual(values, [{ value: 3, path: [1] }, { value: 5, path: [2, 'visible'] }]);
+				assert.deepStrictEqual(properties, ['visible']);
+				assert.deepStrictEqual(comments, ['/* visible */']);
+				assert.deepStrictEqual(separators, [',', ',', ':']);
+				const skippedEnd = text.indexOf(',/* visible */') - 1;
+				assert.deepStrictEqual(objectEnds, objectEnd ? (skippedType === 'object' ? [skippedEnd, text.length - 2] : [text.length - 2]) : []);
+				assert.deepStrictEqual(arrayEnds, arrayEnd ? (skippedType === 'array' ? [skippedEnd, text.length - 1] : [text.length - 1]) : []);
+			});
+		}
+	}
+
 	test('visit: object', () => {
 		assertVisit('{ }', [
 			{ id: 'onObjectBegin', text: '{', startLine: 0, startCharacter: 0, path: [] },
