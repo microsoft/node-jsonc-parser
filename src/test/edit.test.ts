@@ -126,6 +126,24 @@ suite('JSON - edits', () => {
 		assertEdit(content, edits, '{\n  "x": "y"\n}');
 	});
 
+	test('remove first property keeps standalone comment before next property', () => {
+		const content = '{\n  "x": "y",\n  // This is a comment\n  "test": "1"\n}';
+		const edits = modify(content, ['x'], undefined, options);
+		assertEdit(content, edits, '{\n  // This is a comment\n  "test": "1"\n}');
+	});
+
+	test('remove first property separates trailing and standalone comments without formatting', () => {
+		const content = '{"nested": {\r\n  "a": 1, // about a\r\n  /* about b */\r\n  // more about b\r\n  "b": 2\r\n}}';
+		const edits = modify(content, ['nested', 'a'], undefined, {});
+		assertEdit(content, edits, '{"nested": {\r\n  /* about b */\r\n  // more about b\r\n  "b": 2\r\n}}');
+	});
+
+	test('remove first property ignores commas and line breaks inside trailing comments', () => {
+		const content = '{"a": 1 /* a,\ncontinued */, /* a\ncontinued */\n  // b\n  "b": 2}';
+		const edits = modify(content, ['a'], undefined, {});
+		assertEdit(content, edits, '{\n  // b\n  "b": 2}');
+	});
+
 	test('set item', () => {
 		let content = '{\n  "x": [1, 2, 3],\n  "y": 0\n}';
 
