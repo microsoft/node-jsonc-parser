@@ -22,6 +22,7 @@ export function createScanner(text: string, ignoreTrivia: boolean = false): JSON
 		tokenLineStartOffset = 0,
 		prevTokenLineStartOffset = 0,
 		scanError: ScanError = ScanError.None;
+	let lineOffsets: number[] | undefined;
 
 	function scanHexDigits(count: number, exact?: boolean): number {
 		let digits = 0;
@@ -55,6 +56,36 @@ export function createScanner(text: string, ignoreTrivia: boolean = false): JSON
 		tokenOffset = 0;
 		token = SyntaxKind.Unknown;
 		scanError = ScanError.None;
+		lineNumber = 0;
+		tokenLineStartOffset = 0;
+		if (newPosition > 0) {
+			// Build the line index only for seeking; sequential scanning needs no index.
+			if (!lineOffsets) {
+				lineOffsets = [0];
+				for (let i = 0; i < len; i++) {
+					const ch = text.charCodeAt(i);
+					if (isLineBreak(ch)) {
+						if (ch === CharacterCodes.carriageReturn && text.charCodeAt(i + 1) === CharacterCodes.lineFeed) {
+							i++;
+						}
+						lineOffsets.push(i + 1);
+					}
+				}
+			}
+			let low = 0, high = lineOffsets.length;
+			while (low < high) {
+				const mid = Math.floor((low + high) / 2);
+				if (lineOffsets[mid] > newPosition) {
+					high = mid;
+				} else {
+					low = mid + 1;
+				}
+			}
+			lineNumber = low - 1;
+			tokenLineStartOffset = lineOffsets[lineNumber];
+		}
+		lineStartOffset = lineNumber;
+		prevTokenLineStartOffset = tokenLineStartOffset;
 	}
 
 	function scanNumber(): string {

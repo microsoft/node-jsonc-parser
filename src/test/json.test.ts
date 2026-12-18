@@ -133,6 +133,61 @@ function assertMatchesLocation(input: string, matchingSegments: Segment[], expec
 }
 
 suite('JSON', () => {
+	for (const eol of ['\n', '\r\n', '\r']) {
+		for (const ignoreTrivia of [false, true]) {
+			test(`scanner positions after forward seek (${JSON.stringify(eol)}, ignoreTrivia=${ignoreTrivia})`, () => {
+				const text = ['{', '  "key": true', '}', ''].join(eol);
+				const scanner = createScanner(text, ignoreTrivia);
+				scanner.setPosition(text.indexOf('"key"'));
+				assert.strictEqual(scanner.scan(), SyntaxKind.StringLiteral);
+				assert.strictEqual(scanner.getTokenValue(), 'key');
+				assert.strictEqual(scanner.getTokenStartLine(), 1);
+				assert.strictEqual(scanner.getTokenStartCharacter(), 2);
+				assert.strictEqual(scanner.scan(), SyntaxKind.ColonToken);
+				assert.strictEqual(scanner.getTokenStartLine(), 1);
+				assert.strictEqual(scanner.getTokenStartCharacter(), 7);
+			});
+			test(`scanner positions after rewind (${JSON.stringify(eol)}, ignoreTrivia=${ignoreTrivia})`, () => {
+				const text = ['{', '  "key": true', '}', ''].join(eol);
+				const scanner = createScanner(text, ignoreTrivia);
+				while (scanner.scan() !== SyntaxKind.EOF) { /* scan to the end */ }
+				scanner.setPosition(text.indexOf('true'));
+				assert.strictEqual(scanner.scan(), SyntaxKind.TrueKeyword);
+				assert.strictEqual(scanner.getTokenStartLine(), 1);
+				assert.strictEqual(scanner.getTokenStartCharacter(), 9);
+				scanner.setPosition(0);
+				assert.strictEqual(scanner.scan(), SyntaxKind.OpenBraceToken);
+				assert.strictEqual(scanner.getTokenStartLine(), 0);
+				assert.strictEqual(scanner.getTokenStartCharacter(), 0);
+				scanner.setPosition(text.length);
+				assert.strictEqual(scanner.scan(), SyntaxKind.EOF);
+				assert.strictEqual(scanner.getTokenStartLine(), 3);
+				assert.strictEqual(scanner.getTokenStartCharacter(), 0);
+			});
+		}
+	}
+	for (const ignoreTrivia of [false, true]) {
+		test(`scanner seek into CRLF (ignoreTrivia=${ignoreTrivia})`, () => {
+			const scanner = createScanner('[\r\n  1\r\n]', ignoreTrivia);
+			scanner.setPosition(2);
+			if (!ignoreTrivia) {
+				assert.strictEqual(scanner.scan(), SyntaxKind.LineBreakTrivia);
+				assert.strictEqual(scanner.getTokenStartLine(), 0);
+				assert.strictEqual(scanner.getTokenStartCharacter(), 2);
+				assert.strictEqual(scanner.scan(), SyntaxKind.Trivia);
+			}
+			assert.strictEqual(scanner.scan(), SyntaxKind.NumericLiteral);
+			assert.strictEqual(scanner.getTokenStartLine(), 1);
+			assert.strictEqual(scanner.getTokenStartCharacter(), 2);
+		});
+		test(`scanner seek on a single line (ignoreTrivia=${ignoreTrivia})`, () => {
+			const scanner = createScanner('[true, false]', ignoreTrivia);
+			scanner.setPosition(7);
+			assert.strictEqual(scanner.scan(), SyntaxKind.FalseKeyword);
+			assert.strictEqual(scanner.getTokenStartLine(), 0);
+			assert.strictEqual(scanner.getTokenStartCharacter(), 7);
+		});
+	}
 	test('tokens', () => {
 		assertKinds('{', SyntaxKind.OpenBraceToken);
 		assertKinds('}', SyntaxKind.CloseBraceToken);
