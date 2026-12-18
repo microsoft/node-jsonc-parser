@@ -7,7 +7,7 @@
 import * as assert from 'node:assert';
 import { suite, test } from 'node:test';
 import * as Formatter from '../impl/format.js';
-import { Range } from '../main.js';
+import { Range, applyEdits } from '../main.js';
 
 suite('JSON - formatter', () => {
 
@@ -517,6 +517,39 @@ suite('JSON - formatter', () => {
 
 
 	// tests added for the keepLines feature
+	for (const eol of ['\n', '\r\n', '\r']) {
+		for (const insertFinalNewline of [false, true]) {
+			test(`keepLines preserves blank documents (${JSON.stringify(eol)}, finalNewline=${insertFinalNewline})`, () => {
+				const options = { tabSize: 2, insertSpaces: true, keepLines: true, insertFinalNewline };
+				for (const input of [eol, eol.repeat(3), ` \t${eol}  ${eol}\t`]) {
+					const edits = Formatter.format(input, undefined, options);
+					assert.deepStrictEqual(edits, [], JSON.stringify(input));
+					const output = applyEdits(input, edits);
+					assert.strictEqual(output, input);
+					assert.deepStrictEqual(Formatter.format(output, undefined, options), []);
+				}
+			});
+		}
+		test(`keepLines preserves leading blank lines before content (${JSON.stringify(eol)})`, () => {
+			const options = { tabSize: 2, insertSpaces: true, keepLines: true };
+			for (const [input, expected] of [
+				[`${eol}${eol}{}`, `${eol}${eol}{ }`],
+				[`${eol}  // comment`, `${eol}// comment`],
+				[`${eol}  /* comment */`, `${eol}/* comment */`],
+			]) {
+				const output = applyEdits(input, Formatter.format(input, undefined, options));
+				assert.strictEqual(output, expected);
+				assert.strictEqual(applyEdits(output, Formatter.format(output, undefined, options)), expected);
+			}
+		});
+	}
+	for (const keepLines of [false, true]) {
+		test(`formatting single-line empty documents (keepLines=${keepLines})`, () => {
+			for (const input of ['', ' ', '\t  ']) {
+				assert.deepStrictEqual(Formatter.format(input, undefined, { keepLines, tabSize: 2, insertSpaces: true }), []);
+			}
+		});
+	}
 
 	test('adjust the indentation of a one-line array', () => {
 		const content = [

@@ -93,7 +93,7 @@ export function format(documentText: string, range: Range | undefined, options: 
 	}
 
 	let firstToken = scanNext();
-	if (options.keepLines && numberLineBreaks > 0) {
+	if (firstToken !== SyntaxKind.EOF && options.keepLines && numberLineBreaks > 0) {
 		addEdit(repeat(eol, numberLineBreaks), 0, 0);
 	}
 
