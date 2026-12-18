@@ -84,6 +84,7 @@ export function getLocation(text: string, position: number): Location {
 					throw earlyReturnException;
 				}
 				previousNode = undefined;
+				isAtPropertyKey = false;
 				segments.pop();
 			},
 			onArrayBegin: (offset: number) => {

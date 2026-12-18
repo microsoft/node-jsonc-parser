@@ -370,6 +370,22 @@ suite('JSON', () => {
 		assertLocation('[["foo", null,, ],|', [1], void 0, false);
 	});
 
+	test('location: after closing an empty object', () => {
+		assertLocation('{|}', [''], void 0, true);
+		assertLocation('{}|', [], void 0, false);
+	});
+
+	test('location: array values after an empty object', () => {
+		assertLocation('[{}|, 1]', [0], void 0, false);
+		assertLocation('[{},| 1]', [1], void 0, false);
+		assertLocation('[{}, |1]', [1], 'number', false);
+	});
+
+	test('location: parent key after an empty object', () => {
+		assertLocation('{ "first": {}|, "second": 1 }', ['first'], void 0, false);
+		assertLocation('{ "first": {},| "second": 1 }', [''], void 0, true);
+	});
+
 	test('tree: literals', () => {
 		assertTree('true', { type: 'boolean', offset: 0, length: 4, value: true });
 		assertTree('false', { type: 'boolean', offset: 0, length: 5, value: false });
