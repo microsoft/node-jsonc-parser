@@ -422,23 +422,19 @@ export function visit(text: string, visitor: JSONVisitor, options: ParseOptions 
 		return visitFunction ? (arg: T) => suppressedCallbacks === 0 && visitFunction(arg, _scanner.getTokenOffset(), _scanner.getTokenLength(), _scanner.getTokenStartLine(), _scanner.getTokenStartCharacter(), () => _jsonPath.slice()) : () => true;
 	}
 	function toBeginVisit(visitFunction?: (offset: number, length: number, startLine: number, startCharacter: number, pathSupplier: () => JSONPath) => boolean | void): () => void {
-		return visitFunction ?
-			() => {
-				if (suppressedCallbacks > 0) { suppressedCallbacks++; }
-				else {
-					let cbReturn = visitFunction(_scanner.getTokenOffset(), _scanner.getTokenLength(), _scanner.getTokenStartLine(), _scanner.getTokenStartCharacter(), () => _jsonPath.slice());
-					if (cbReturn === false) { suppressedCallbacks = 1; }
-				}
+		return () => {
+			if (suppressedCallbacks > 0) { suppressedCallbacks++; }
+			else if (visitFunction) {
+				let cbReturn = visitFunction(_scanner.getTokenOffset(), _scanner.getTokenLength(), _scanner.getTokenStartLine(), _scanner.getTokenStartCharacter(), () => _jsonPath.slice());
+				if (cbReturn === false) { suppressedCallbacks = 1; }
 			}
-			: () => true;
+		};
 	}
 	function toEndVisit(visitFunction?: (offset: number, length: number, startLine: number, startCharacter: number) => void): () => void {
-		return visitFunction ?
-			() => {
-				if (suppressedCallbacks > 0) { suppressedCallbacks--; }
-				if (suppressedCallbacks === 0) { visitFunction(_scanner.getTokenOffset(), _scanner.getTokenLength(), _scanner.getTokenStartLine(), _scanner.getTokenStartCharacter()); }
-			}
-			: () => true;
+		return () => {
+			if (suppressedCallbacks > 0) { suppressedCallbacks--; }
+			if (suppressedCallbacks === 0 && visitFunction) { visitFunction(_scanner.getTokenOffset(), _scanner.getTokenLength(), _scanner.getTokenStartLine(), _scanner.getTokenStartCharacter()); }
+		};
 	}
 
 	const onObjectBegin = toBeginVisit(visitor.onObjectBegin),
