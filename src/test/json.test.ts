@@ -238,6 +238,16 @@ suite('JSON', () => {
 		assertKinds('\n   \n', SyntaxKind.LineBreakTrivia, SyntaxKind.Trivia, SyntaxKind.LineBreakTrivia);
 	});
 
+	test('trivia: token value', () => {
+		const scanner = createScanner('true \t  false');
+		scanner.scan();
+		assert.strictEqual(scanner.scan(), SyntaxKind.Trivia);
+		assert.strictEqual(scanner.getTokenValue(), ' \t  ');
+		assert.strictEqual(scanner.getTokenValue(), ' \t  ');
+		assert.strictEqual(scanner.scan(), SyntaxKind.FalseKeyword);
+		assert.strictEqual(scanner.getTokenValue(), 'false');
+	});
+
 	test('parse: literals', () => {
 
 		assertValidParse('true', true);
