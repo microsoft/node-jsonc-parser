@@ -93,15 +93,14 @@ export function format(documentText: string, range: Range | undefined, options: 
 	}
 
 	let firstToken = scanNext();
-	if (options.keepLines && numberLineBreaks > 0) {
-		addEdit(repeat(eol, numberLineBreaks), 0, 0);
-	}
-
 	if (firstToken !== SyntaxKind.EOF) {
 		let firstTokenStart = scanner.getTokenOffset() + formatTextStart;
 		let initialIndent = (indentValue.length * initialIndentLevel < 20) && options.insertSpaces 
 			? cachedSpaces[indentValue.length * initialIndentLevel] 
 			: repeat(indentValue, initialIndentLevel);
+		if (options.keepLines && numberLineBreaks > 0) {
+			initialIndent = repeat(eol, numberLineBreaks) + initialIndent;
+		}
 		addEdit(initialIndent, formatTextStart, firstTokenStart);
 	}
 
