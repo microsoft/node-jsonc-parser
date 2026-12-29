@@ -82,7 +82,10 @@ export function format(documentText: string, range: Range | undefined, options: 
 			}
 			token = scanner.scan();
 		}
-		hasError = token === SyntaxKind.Unknown || scanner.getTokenError() !== ScanError.None;
+		const error = scanner.getTokenError();
+		// A control character inside a string does not affect the whitespace before it.
+		const invalidStringCharacter = token === SyntaxKind.StringLiteral && error === ScanError.InvalidCharacter;
+		hasError = token === SyntaxKind.Unknown || (error !== ScanError.None && !invalidStringCharacter);
 		return token;
 	}
 	const editOperations: Edit[] = [];

@@ -153,6 +153,18 @@ suite('JSON - formatter', () => {
 		format(content, expected);
 	});
 
+	test('a literal tab in a string does not affect the space after the colon', () => {
+		format('{"hello": \t"\tworld"}', '{\n  "hello": "\tworld"\n}');
+	});
+
+	test('indent strings containing control characters without changing their contents', () => {
+		format('[  "one\ttwo",  "a\u0001b"]', '[\n\t"one\ttwo",\n\t"a\u0001b"\n]', false);
+	});
+
+	test('preserve whitespace before an unterminated string', () => {
+		format('{"hello": \t"\tworld', '{\n  "hello": \t"\tworld');
+	});
+
 	test('syntax errors', () => {
 		const content = [
 			'[ null  1.2 "Hello" ]'
