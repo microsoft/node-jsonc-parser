@@ -26,6 +26,10 @@ export function format(documentText: string, range: Range | undefined, options: 
 		while (endOffset < documentText.length && !isEOL(documentText, endOffset)) {
 			endOffset++;
 		}
+		// A selection can end between the two characters of a CRLF.
+		if (options.insertFinalNewline && endOffset > formatTextStart && documentText.charAt(endOffset - 1) === '\r' && documentText.charAt(endOffset) === '\n') {
+			endOffset--;
+		}
 		formatText = documentText.substring(formatTextStart, endOffset);
 		initialIndentLevel = computeIndentLevel(formatText, options);
 	} else {
@@ -87,7 +91,8 @@ export function format(documentText: string, range: Range | undefined, options: 
 	}
 	const editOperations: Edit[] = [];
 	function addEdit(text: string, startOffset: number, endOffset: number) {
-		if (!hasError && (!range || (startOffset < rangeEnd && endOffset > rangeStart)) && documentText.substring(startOffset, endOffset) !== text) {
+		const atDocumentEnd = startOffset === rangeEnd && rangeEnd === documentText.length;
+		if (!hasError && (!range || ((startOffset < rangeEnd || atDocumentEnd) && endOffset > rangeStart)) && documentText.substring(startOffset, endOffset) !== text) {
 			editOperations.push({ offset: startOffset, length: endOffset - startOffset, content: text });
 		}
 	}
@@ -203,14 +208,14 @@ export function format(documentText: string, range: Range | undefined, options: 
 				replaceContent = newLinesAndIndent();
 			}
 		}
+		const secondTokenStart = scanner.getTokenOffset() + formatTextStart;
 		if (secondToken === SyntaxKind.EOF) {
 			if (options.keepLines && numberLineBreaks > 0) {
 				replaceContent = newLinesAndIndent();
 			} else {
-				replaceContent = options.insertFinalNewline ? eol : '';
+				replaceContent = options.insertFinalNewline && secondTokenStart === documentText.length ? eol : '';
 			}
 		}
-		const secondTokenStart = scanner.getTokenOffset() + formatTextStart;
 		addEdit(replaceContent, firstTokenEnd, secondTokenStart);
 		firstToken = secondToken;
 	}

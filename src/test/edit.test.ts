@@ -243,4 +243,26 @@ suite('JSON - edits', () => {
 		let edits = modify(content, ['foo', 'foo2'], 'bar', options);
 		assertEdit(content, edits, '{\n  "foo": {\n    "foo2": "bar"\n  }\n}');
 	});
+
+	test('modify with insertFinalNewline', () => {
+		const finalNewlineOptions: ModificationOptions = {
+			formattingOptions: { ...formattingOptions, insertFinalNewline: true }
+		};
+
+		let content = '{\n  "a": 1  \n}\n';
+		let edits = modify(content, ['b'], 2, finalNewlineOptions);
+		assertEdit(content, edits, '{\n  "a": 1,\n  "b": 2\n}\n');
+
+		content = '{\n  "x": "y"  \n}\n';
+		edits = modify(content, ['x'], undefined, finalNewlineOptions);
+		assertEdit(content, edits, '{\n}\n');
+
+		content = '[\n  1  \n]\n';
+		edits = modify(content, [-1], 2, finalNewlineOptions);
+		assertEdit(content, edits, '[\n  1,\n  2\n]\n');
+
+		content = '';
+		edits = modify(content, [], 1, finalNewlineOptions);
+		assertEdit(content, edits, '1\n');
+	});
 });
