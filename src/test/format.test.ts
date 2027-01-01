@@ -7,7 +7,7 @@
 import * as assert from 'node:assert';
 import { suite, test } from 'node:test';
 import * as Formatter from '../impl/format.js';
-import { Range } from '../main.js';
+import { applyEdits, FormattingOptions, Range } from '../main.js';
 
 suite('JSON - formatter', () => {
 
@@ -513,6 +513,60 @@ suite('JSON - formatter', () => {
 		].join('\n');
 
 		format(content, expected, undefined, true);
+	});
+
+	function formatRange(content: string, range: Range, extraOptions: Partial<FormattingOptions> = {}) {
+		const edits = Formatter.format(content, range, { tabSize: 2, insertSpaces: true, insertFinalNewline: true, eol: '\n', ...extraOptions });
+		return { edits, text: applyEdits(content, edits) };
+	}
+
+	test('insertFinalNewline - range in middle of document', () => {
+		const midDoc = '{\n  "a": 1,   \n  "b": 2\n}\n';
+		const midRange: Range = { offset: 2, length: 12 }; // '  "a": 1,   '
+		const crlfDoc = '{\r\n  "a": 1,   \r\n  "b": 2\r\n}\r\n';
+		const crlfArray = '[\r\n  1,  \r\n  2\r\n]';
+
+		for (const keepLines of [false, true]) {
+			const opts = { keepLines };
+			assert.strictEqual(formatRange(midDoc, midRange, opts).text, '{\n  "a": 1,\n  "b": 2\n}\n');
+			assert.strictEqual(formatRange(crlfDoc, { offset: 3, length: 12 }, opts).text, '{\r\n  "a": 1,\r\n  "b": 2\r\n}\r\n');
+			assert.strictEqual(formatRange(crlfDoc, { offset: 3, length: 13 }, opts).text, '{\r\n  "a": 1,\r\n  "b": 2\r\n}\r\n');
+			assert.strictEqual(formatRange('1\r\n', { offset: 0, length: 2 }, opts).text, '1\r\n');
+			assert.strictEqual(formatRange(crlfArray, { offset: 3, length: 7 }, opts).text, '[\r\n  1,\r\n  2\r\n]');
+			assert.strictEqual(formatRange('1 // comment\r\n', { offset: 0, length: 13 }, opts).text, '1 // comment\r\n');
+			assert.strictEqual(formatRange('1 /* x */  \r\n', { offset: 0, length: 12 }, opts).text, '1 /* x */\r\n');
+		}
+
+		const beforeFinalEol = '{\n  "a": 1\n}  \n';
+		assert.strictEqual(formatRange(beforeFinalEol, { offset: 0, length: 14 }).text, '{\n  "a": 1\n}\n');
+
+		const singleLine = '{"a": 1}';
+		assert.strictEqual(formatRange(singleLine, { offset: 1, length: 6 }).text, '{"a": 1}');
+	});
+
+	test('insertFinalNewline - range reaching end of document', () => {
+		const noEol = '{\n  "a": 1\n}';
+		assert.strictEqual(formatRange(noEol, { offset: 0, length: noEol.length }).text, '{\n  "a": 1\n}\n');
+		assert.strictEqual(formatRange(noEol, { offset: 0, length: noEol.length }, { keepLines: true }).text, '{\n  "a": 1\n}\n');
+		assert.strictEqual(formatRange(noEol, { offset: 2, length: noEol.length - 2 }).text, '{\n  "a": 1\n}\n');
+
+		const trailingSpaces = '{\n  "a": 1\n}  ';
+		assert.strictEqual(formatRange(trailingSpaces, { offset: 0, length: trailingSpaces.length }).text, '{\n  "a": 1\n}\n');
+
+		const withEol = '{\n  "a": 1\n}\n';
+		const idempotent = formatRange(withEol, { offset: 0, length: withEol.length });
+		assert.deepStrictEqual(idempotent.edits, []);
+		assert.strictEqual(idempotent.text, withEol);
+
+		const spacesAfterEol = '{\n  "a": 1\n}\n  ';
+		assert.strictEqual(formatRange(spacesAfterEol, { offset: 0, length: 13 }).text, '{\n  "a": 1\n}\n');
+
+		const emptyRangeAtEnd = formatRange(noEol, { offset: noEol.length, length: 0 });
+		assert.deepStrictEqual(emptyRangeAtEnd.edits, []);
+
+		const invalidContent = 'foo';
+		const invalidResult = formatRange(invalidContent, { offset: 0, length: invalidContent.length });
+		assert.deepStrictEqual(invalidResult.edits, []);
 	});
 
 
