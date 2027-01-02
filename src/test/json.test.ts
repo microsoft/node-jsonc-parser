@@ -180,6 +180,18 @@ suite('JSON', () => {
 		assertScanError('"\0 "', ScanError.InvalidCharacter, SyntaxKind.StringLiteral);
 	});
 
+	test('backslash before a line break in an unfinished string', () => {
+		for (const eol of ['\r\n', '\n', '\r']) {
+			const scanner = createScanner('"abc\\' + eol + 'true');
+			assert.strictEqual(scanner.scan(), SyntaxKind.StringLiteral);
+			assert.strictEqual(scanner.getTokenError(), ScanError.UnexpectedEndOfString);
+			assert.strictEqual(scanner.scan(), SyntaxKind.LineBreakTrivia);
+			assert.strictEqual(scanner.getTokenValue(), eol);
+			assert.strictEqual(scanner.scan(), SyntaxKind.TrueKeyword);
+			assert.strictEqual(scanner.getTokenStartLine(), 1);
+		}
+	});
+
 	test('numbers', () => {
 		assertKinds('0', SyntaxKind.NumericLiteral);
 		assertKinds('0.1', SyntaxKind.NumericLiteral);

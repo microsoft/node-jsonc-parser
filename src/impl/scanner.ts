@@ -118,7 +118,7 @@ export function createScanner(text: string, ignoreTrivia: boolean = false): JSON
 			if (ch === CharacterCodes.backslash) {
 				result += text.substring(start, pos);
 				pos++;
-				if (pos >= len) {
+				if (pos >= len || isLineBreak(text.charCodeAt(pos))) {
 					scanError = ScanError.UnexpectedEndOfString;
 					break;
 				}
